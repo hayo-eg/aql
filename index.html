@@ -1,0 +1,883 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>عقل — ذكاء صغير بيتعلم في المتصفح</title>
+<meta name="description" content="نموذج ذكاء اصطناعي مصغّر بيشتغل بالكامل في المتصفح، بيتعلم من تقييمك ليه وبيحفظ ذاكرته على جهازك.">
+<meta name="theme-color" content="#0b0f14">
+<style>
+  /* ============================================================
+     عقل — تنسيق الصفحة
+     كل حاجة هنا CSS عادي، مفيش أي مكتبة خارجية ولا خطوط من النت.
+     ============================================================ */
+  :root{
+    --bg:#0b0f14;
+    --card:#121822;
+    --card-2:#0f151e;
+    --line:#1e2836;
+    --text:#e8eef7;
+    --muted:#8b9bb0;
+    --accent:#ffb020;
+    --good:#34d399;
+    --bad:#f87171;
+    --info:#60a5fa;
+    --radius:16px;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0}
+  body{
+    background:radial-gradient(1200px 600px at 50% -200px,#16202e 0%,var(--bg) 55%) no-repeat,var(--bg);
+    color:var(--text);
+    font-family:"Segoe UI","Noto Kufi Arabic",Tahoma,system-ui,-apple-system,sans-serif;
+    line-height:1.6;
+    -webkit-font-smoothing:antialiased;
+    padding:18px 14px 40px;
+  }
+  .wrap{max-width:520px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+
+  /* ---------- الهيدر ---------- */
+  header.top{display:flex;flex-direction:column;gap:6px;padding:4px 2px 0}
+  .brand{display:flex;align-items:center;gap:10px}
+  .brand .dot{
+    width:34px;height:34px;border-radius:11px;flex:0 0 auto;
+    background:linear-gradient(145deg,var(--accent),#ff7a18);
+    display:grid;place-items:center;font-size:18px;color:#1a1205;font-weight:800;
+    box-shadow:0 6px 18px -8px var(--accent);
+  }
+  .brand h1{font-size:23px;margin:0;letter-spacing:-.3px}
+  .brand h1 small{font-size:12px;color:var(--muted);font-weight:500;letter-spacing:0}
+  .top p{margin:0;color:var(--muted);font-size:13.5px}
+
+  /* ---------- الكروت ---------- */
+  .card{
+    background:linear-gradient(180deg,var(--card) 0%,var(--card-2) 100%);
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    padding:16px;
+  }
+  .lbl{font-size:11.5px;color:var(--muted);letter-spacing:.4px;display:block;margin-bottom:8px}
+  .sect-title{font-size:13px;color:var(--muted);margin:0 0 10px;font-weight:600;letter-spacing:.2px}
+
+  /* ---------- الأشكال ---------- */
+  .shape{
+    display:inline-grid;place-items:center;
+    font-style:normal;line-height:1;
+    font-family:"Segoe UI Symbol","Apple Symbols",system-ui,sans-serif;
+  }
+  .s0{color:#f59e0b}.s1{color:#38bdf8}.s2{color:#34d399}.s3{color:#a78bfa}.s4{color:#fb7185}
+
+  /* ---------- جولة اللعب ---------- */
+  .round{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .panel{
+    background:#0b111a;border:1px solid var(--line);border-radius:13px;
+    padding:12px 10px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:4px;
+  }
+  .pair{display:flex;gap:14px;align-items:center;justify-content:center;min-height:52px}
+  .pair .shape{font-size:34px}
+  .panel .pick-shape{font-size:46px;min-height:56px;display:grid;place-items:center}
+  .conf{font-size:11.5px;color:var(--muted)}
+  .conf b{color:var(--text);font-weight:600}
+  .new-tag{
+    font-size:10px;color:var(--info);border:1px solid rgba(96,165,250,.35);
+    background:rgba(96,165,250,.1);border-radius:99px;padding:1px 7px;margin-top:2px;
+  }
+
+  /* ---------- أزرار التقييم ---------- */
+  .verdict{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+  .verdict[hidden]{display:none}
+  .saved{font-size:11px;color:var(--muted);text-align:center;margin-top:8px}
+  button{font-family:inherit;font-size:15px;font-weight:600;border-radius:12px;border:1px solid var(--line);
+    background:#151d29;color:var(--text);padding:13px 10px;cursor:pointer;transition:transform .06s,background .15s,border-color .15s}
+  button:active{transform:scale(.975)}
+  .btn-ok{background:rgba(52,211,153,.12);border-color:rgba(52,211,153,.4);color:#8ff0c9}
+  .btn-ok:hover{background:rgba(52,211,153,.2)}
+  .btn-no{background:rgba(248,113,113,.1);border-color:rgba(248,113,113,.35);color:#ffb3b3}
+  .btn-no:hover{background:rgba(248,113,113,.18)}
+  .hint{font-size:11.5px;color:var(--muted);text-align:center;margin:10px 0 0}
+
+  /* ---------- الوضع (يدوي / آلي) ---------- */
+  .modes{display:flex;gap:8px;background:#0b111a;border:1px solid var(--line);border-radius:12px;padding:4px}
+  .modes button{flex:1;font-size:13px;padding:9px 6px;border:0;background:transparent;color:var(--muted)}
+  .modes button.on{background:#1b2432;color:var(--text);box-shadow:0 1px 0 rgba(255,255,255,.04) inset}
+  .modes button.on[data-mode="auto"]{color:#ffd591}
+  .modes button.on[data-mode="manual"]{color:#a7f3d0}
+
+  /* ---------- الأرقام ---------- */
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+  .stat{background:#0b111a;border:1px solid var(--line);border-radius:12px;padding:9px 6px;text-align:center}
+  .stat b{display:block;font-size:17px;letter-spacing:-.3px}
+  .stat span{font-size:10.5px;color:var(--muted);display:block;margin-top:1px}
+  .stat.hl b{color:var(--accent)}
+
+  /* ---------- الرسم البياني ---------- */
+  .chart-wrap{position:relative;margin-top:2px}
+  svg.chart{width:100%;height:96px;display:block;overflow:visible}
+  .chart-legend{display:flex;justify-content:space-between;font-size:10.5px;color:var(--muted);margin-top:4px}
+  .chart-empty{font-size:12px;color:var(--muted);text-align:center;padding:24px 0}
+
+  /* ---------- الأوزان ---------- */
+  .weights{overflow-x:auto;padding-bottom:2px}
+  .wgrid{display:grid;grid-template-columns:26px repeat(11,1fr);gap:3px;min-width:280px}
+  .wgrid .h{font-size:9px;color:var(--muted);text-align:center;line-height:1.2}
+  .wgrid .h.grp{grid-column:span 5;font-size:9.5px;color:#6f8095}
+  .cell{aspect-ratio:1;border-radius:3px;background:#131b26;transition:background .25s}
+  .wrow-label{display:grid;place-items:center;font-size:13px}
+  .w-note{font-size:11px;color:var(--muted);margin:8px 0 0}
+
+  /* ---------- السجل ---------- */
+  ul.log{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+  ul.log li{font-size:12.5px;color:#c3cfe0;display:flex;align-items:center;gap:7px;border-bottom:1px dashed rgba(30,40,54,.7);padding-bottom:6px}
+  ul.log li:last-child{border-bottom:0;padding-bottom:0}
+  ul.log .ok{color:var(--good)}ul.log .no{color:var(--bad)}
+  ul.log .n{color:var(--muted);font-size:11px;min-width:44px}
+
+  /* ---------- أزرار التحكم ---------- */
+  .controls{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .controls .wide{grid-column:span 2}
+  .btn-auto{background:linear-gradient(145deg,#ffb020,#ff8a1e);color:#201503;border:0}
+  .btn-auto.stop{background:#1b2432;color:#ffd591;border:1px solid rgba(255,176,32,.35)}
+  .btn-ghost{background:#0f151e;color:var(--muted);border:1px solid var(--line);font-size:13px}
+  .btn-ghost.danger{color:#ffb3b3;border-color:rgba(248,113,113,.25)}
+
+  /* ---------- المقارنة قبل/بعد ---------- */
+  .compare{font-size:12.5px;color:#c3cfe0;background:rgba(96,165,250,.07);border:1px solid rgba(96,165,250,.22);
+    border-radius:12px;padding:10px 12px;display:none}
+  .compare.on{display:block}
+  .compare b{color:#fff}
+
+  /* ---------- الشرح ---------- */
+  details.explain{border:1px solid var(--line);border-radius:14px;background:var(--card-2);overflow:hidden}
+  details.explain summary{cursor:pointer;padding:14px 16px;font-size:14px;font-weight:600;list-style:none;
+    display:flex;justify-content:space-between;align-items:center}
+  details.explain summary::-webkit-details-marker{display:none}
+  details.explain summary::after{content:"+";color:var(--muted);font-size:18px;font-weight:400}
+  details.explain[open] summary::after{content:"–"}
+  .explain-body{padding:0 16px 16px;font-size:13.5px;color:#c3cfe0}
+  .explain-body h3{font-size:13px;color:var(--accent);margin:14px 0 6px}
+  .explain-body p{margin:0 0 8px}
+  .explain-body ul{margin:0 0 8px;padding-inline-start:18px}
+  .explain-body li{margin-bottom:4px}
+  .explain-body code{background:#0b111a;border:1px solid var(--line);border-radius:5px;padding:1px 5px;font-size:12px;direction:ltr;display:inline-block}
+
+  footer{text-align:center;font-size:11px;color:#5c6b7f;padding:6px 0 0;line-height:1.8}
+
+  /* ---------- شاشة الموبايل الصغيرة ---------- */
+  @media (max-width:380px){
+    .stats{grid-template-columns:repeat(2,1fr)}
+    .pair .shape{font-size:28px}
+    .panel .pick-shape{font-size:40px}
+  }
+  @media (prefers-reduced-motion:reduce){
+    *{transition:none!important}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- ===== الهيدر ===== -->
+  <header class="top">
+    <div class="brand">
+      <div class="dot">ع</div>
+      <h1>عقل <small>· ذكاء صغير بيتعلم قدامك</small></h1>
+    </div>
+    <p>كله جوه المتصفح: مفيش سيرفر، مفيش مكتبات، والذاكرة محفوظة على جهازك.</p>
+  </header>
+
+  <!-- ===== اختيار الوضع ===== -->
+  <div class="modes" role="group" aria-label="وضع التقييم">
+    <button type="button" data-mode="manual" class="on">أنا اللي أقيّم</button>
+    <button type="button" data-mode="auto">تدريب آلي</button>
+  </div>
+
+  <!-- ===== جولة اللعب ===== -->
+  <section class="card">
+    <div class="round">
+      <div class="panel">
+        <span class="lbl">الموقف</span>
+        <div class="pair" id="pair" aria-live="polite"></div>
+        <span class="new-tag" id="newTag" hidden>موقف جديد</span>
+      </div>
+      <div class="panel">
+        <span class="lbl">اختيار عقل</span>
+        <div class="pick-shape" id="pick" aria-live="polite"></div>
+        <span class="conf">ثقة <b id="conf">—</b></span>
+      </div>
+    </div>
+
+    <div class="verdict" id="verdict">
+      <button type="button" class="btn-ok" id="btnOk">✓ صح</button>
+      <button type="button" class="btn-no" id="btnNo">✗ غلط</button>
+    </div>
+
+    <p class="hint" id="hint">لو اختياره عجبك دوس «صح»، ولو غلط دوس «غلط». هو بيعدّل أوزانه على طول.</p>
+  </section>
+
+  <!-- ===== حالة النموذج ===== -->
+  <section class="card">
+    <h2 class="sect-title">حالة النموذج</h2>
+    <div class="stats">
+      <div class="stat"><b id="stRounds">0</b><span>جولة</span></div>
+      <div class="stat hl"><b id="stRecent">—</b><span>نجاح آخر 30</span></div>
+      <div class="stat"><b id="stAll">—</b><span>النجاح الكلي</span></div>
+      <div class="stat"><b id="stLr">—</b><span>معدل التعلّم</span></div>
+    </div>
+
+    <div class="chart-wrap" style="margin-top:14px">
+      <svg class="chart" id="chart" viewBox="0 0 320 96" preserveAspectRatio="none" role="img"
+           aria-label="رسم بياني لنسبة النجاح عبر الجولات"></svg>
+      <div class="chart-legend"><span>الآن</span><span>أول جولة</span></div>
+      <div class="chart-empty" id="chartEmpty">لسه مفيش جولات. ابدأ من فوق ↑</div>
+      <div class="saved" id="savedAt"></div>
+    </div>
+  </section>
+
+  <!-- ===== المقارنة قبل / بعد ===== -->
+  <div class="compare" id="compare"></div>
+
+  <!-- ===== أزرار التحكم ===== -->
+  <div class="controls">
+    <button type="button" class="btn-auto wide" id="btnAuto">شغّل تدريب آلي · 300 جولة</button>
+    <button type="button" class="btn-ghost" id="btnReset">إعادة ضبط الذاكرة</button>
+    <button type="button" class="btn-ghost" id="btnSaveNow">احفظ دلوقتي</button>
+  </div>
+
+  <!-- ===== الأوزان ===== -->
+  <details class="explain">
+    <summary>شوف الأوزان اللي بتتغير</summary>
+    <div class="explain-body">
+      <p>دي الأرقام اللي «عقل» بيتعلمها. كل خانة وزن بين موقف وشكل. الأخضر إن الشكل ده بقى محبوب في الموضع ده، والأحمر إنه بقى مرفوض.</p>
+      <div class="weights">
+        <div class="wgrid" id="wgrid"></div>
+      </div>
+      <p class="w-note" id="wNote">الوزن الأكبر = تأثير أقوى. الأوزان محدودة بين ‎−4 و+4 عشان النموذج ما ينهارش.</p>
+    </div>
+  </details>
+
+  <!-- ===== سجل الجولات ===== -->
+  <section class="card">
+    <h2 class="sect-title">آخر الجولات</h2>
+    <ul class="log" id="log"><li><span class="n">—</span> لسه مفيش حاجة</li></ul>
+  </section>
+
+  <!-- ===== الشرح ===== -->
+  <details class="explain" id="explain">
+    <summary>إزاي بيتعلم فعلاً؟ وإيه حدوده؟</summary>
+    <div class="explain-body">
+      <h3>إزاي بيتعلم</h3>
+      <p>عقل مش شبكة عصبية كبيرة. هو جدول أوزان صغير: لكل شكل من الخمسة عندنا أوزان مربوطة بالمواضع اللي بتبان فيها (الموضع الأول، الموضع التاني) وثابت عام. كل وزن معناه «قد إيه الشكل ده يستاهل الاختيار في الحالة دي».</p>
+      <p>في كل جولة بيحسب نتيجة لكل شكل، ويحوّلها لاحتمالات بـ softmax، وبيسحب اختياره بالاحتمالات دي. يعني في الأول بيجرب بشكل شبه عشوائي، وكل ما يتعلم بيبقى اختياره أسرع وأثبت.</p>
+      <p>لما تدوس «صح» بياخد مكافأة +1، ولما تدوس «غلط» بياخد عقوبة −1. بعدها بيعمل خطوة تحديث واحدة:</p>
+      <p><code>w += α × reward × (1{الشكل المختار} − p)</code></p>
+      <p>يعني بيقوّي اللي اختاره لو كان صح، ويضعّفه لو كان غلط، وبيوزّع الفرق على باقي الأشكال. α هو معدل التعلّم، وبيقل تدريجياً من 0.5 لحد 0.03 عشان يتعلم بسرعة في الأول وبعدين يثبت.</p>
+      <p>الأوزان بتتحفظ في <code>localStorage</code> بعد كل جولة، فلو قفلت الصفحة وفتحتها تاني بيكمل من نفس المكان.</p>
+
+      <h3>الحدود (بصراحة)</h3>
+      <ul>
+        <li>ده مش ذكاء اصطناعي زي ChatGPT. مفيش فهم للغة ولا للصور ولا قدرة على الكلام. هو بيتعلم تفضيلات في موقف محدد.</li>
+        <li>مش بيفكر في المستقبل. كل جولة مكافأة لحظية، مفيش تخطيط ولا ذاكرة أحداث.</li>
+        <li>بيتعلم من الأرقام اللي إحنا اديناهاله بس (الموضعين). لو القاعدة الحقيقية معتمدة على حاجة تانية، مش هيوصلها.</li>
+        <li>ممكن يغلط للأبد لو تقييمك متناقض: نفس الموقف مرة صح ومرة غلط = أوزان بتتشد في اتجاهين.</li>
+        <li>الذاكرة محدودة: الأوزان محدودة بين −4 و+4، والسجل والرسم بياخدوا آخر 300 نقطة، فالصفحة ما تتقلش مع الوقت.</li>
+        <li>نسبة النجاح في وضع «أنا اللي أقيّم» معناها «قد إيه عجبك اختياره»، مش «قد إيه هو صح» — الحكم هنا حكمك إنت.</li>
+      </ul>
+
+      <h3>جرّب بنفسك</h3>
+      <p>دوس «إعادة ضبط الذاكرة» وشوف الرسم بيرجع من الأول، وبعدها قارن نسب النجاح. ده أوضح دليل إن اللي بيحصل تعلّم فعلي مش عشوائية.</p>
+    </div>
+  </details>
+
+  <footer>
+    عقل · صفحة واحدة HTML + CSS + JS، من غير أي مكتبة أو سيرفر.<br>
+    الذاكرة محفوظة على المتصفح ده بس.
+  </footer>
+</div>
+
+<script>
+/* ==========================================================================
+   عقل — نموذج ذكاء صغير بيتعلم في المتصفح
+   --------------------------------------------------------------------------
+   الفكرة باختصار:
+   - النموذج عنده 5 اختيارات (5 أشكال)، وكل اختيار ليه أوزان مربوطة بالموقف.
+   - الموقف = شكلين ظاهرين (الموضع الأول والموضع التاني).
+   - في كل جولة بيحسب "قيمة" لكل اختيار من الأوزان، وبيختار الأعلى قيمة.
+   - بعد التقييم (صح/غلط) بيعدّل أوزان الاختيار اللي اختاره.
+   - الأوزان بتتحفظ في localStorage، فالذاكرة بتكمل بعد قفل الصفحة.
+   كل الأرقام محدودة (معدل تعلّم، استكشاف، أقصى وزن، حجم السجل) عشان الصفحة ما تتقلش.
+   ========================================================================== */
+(function () {
+  'use strict';
+
+  /* ======================= 1) الثوابت والإعدادات ======================= */
+
+  // الأشكال الخمسة اللي النموذج بيتعامل معاها
+  var SHAPES = [
+    { g: '\u2605', cls: 's0', name: 'نجمة' },   // ★
+    { g: '\u25CF', cls: 's1', name: 'دايرة' },  // ●
+    { g: '\u25B2', cls: 's2', name: 'مثلث' },   // ▲
+    { g: '\u25A0', cls: 's3', name: 'مربع' },   // ■
+    { g: '\u25C6', cls: 's4', name: 'معين' }    // ◆
+  ];
+
+  var N_ACTIONS = 5;        // عدد الاختيارات المتاحة للنموذج
+  var N_FEATURES = 11;      // 1 ثابت + 5 (الشكل في الموضع الأول) + 5 (الشكل في الموضع التاني)
+
+  // حدود التعلّم: كلها مضبوطة عشان النموذج ما ينهارش ولا يعلّق المتصفح
+  var ALPHA_START = 0.3;    // معدل التعلّم في الأول (بيتعلم بسرعة)
+  var ALPHA_END = 0.05;     // أقل معدل تعلّم (بيثبت بعد كده)
+  var ALPHA_DECAY = 300;    // عدد الجولات اللي المعدل بيقل فيها
+  var EPS_START = 0.25;     // نسبة الاستكشاف في الأول (بيجرب اختيارات عشوائية)
+  var EPS_END = 0.05;       // نسبة استكشاف دائمة صغيرة (عشان ما يقفلش على حل قديم)
+  var EPS_DECAY = 300;
+  var W_CLIP = 4;           // أقصى قيمة للوزن (بالسالب والموجاب)
+  var HISTORY_MAX = 300;    // أقصى عدد نقط في الرسم البياني
+  var LOG_MAX = 6;          // أقصى عدد جولات في السجل
+  var RECENT_WINDOW = 30;   // نافذة "نسبة النجاح الأخيرة"
+  var STORE_KEY = 'aql.brain.v1';
+  var AUTO_BATCH = 300;     // عدد جولات التدريب الآلي في المرة
+  var AUTO_TICK_MS = 60;    // سرعة الجولات الآلية (ثواني قليلة لـ100 جولة)
+
+  /* ======================= 2) الحالة (الذاكرة) ======================= */
+
+  // الأوزان: مصفوفة [اختيار][خاصية]
+  function zeroWeights() {
+    var W = [];
+    for (var a = 0; a < N_ACTIONS; a++) {
+      var row = [];
+      for (var f = 0; f < N_FEATURES; f++) row.push(0);
+      W.push(row);
+    }
+    return W;
+  }
+
+  var state = {
+    W: zeroWeights(),   // أوزان النموذج
+    rounds: 0,          // عدد الجولات
+    wins: 0,            // عدد الجولات اللي كانت صح
+    recent: [],         // آخر 20 نتيجة (1 = صح، 0 = غلط)
+    history: [],        // نقط الرسم: { r: رقم الجولة, s: نسبة النجاح }
+    log: [],            // آخر الجولات
+    seen: {},           // المواقف اللي شافها (لتمييز الموقف الجديد)
+    previous: null,     // ملخص الجلسة اللي قبل إعادة الضبط
+    mode: 'manual'      // 'manual' = إنت اللي بتقيّم، 'auto' = الصفحة بتقيّم
+  };
+
+  var cur = null;       // الجولة الحالية
+  var autoTimer = null; // مؤقت التدريب الآلي
+  var autoLeft = 0;     // جولات متبقية في التدريب الآلي
+
+  /* ======================= 3) دوال النموذج ======================= */
+
+  // بنحوّل الموقف (شكلين) لـ11 رقم: واحد ثابت + مكان كل شكل في الموضعين
+  function features(pair) {
+    var f = new Array(N_FEATURES);
+    for (var i = 0; i < N_FEATURES; i++) f[i] = 0;
+    f[0] = 1;              // الثابت (بيزود ميل عام للاختيار)
+    f[1 + pair.a] = 1;     // الشكل اللي في الموضع الأول
+    f[6 + pair.b] = 1;     // الشكل اللي في الموضع التاني
+    return f;
+  }
+
+  // قيمة كل اختيار = مجموع (الوزن × الخاصية)
+  function values(W, f) {
+    var z = [];
+    for (var k = 0; k < N_ACTIONS; k++) {
+      var s = 0;
+      for (var j = 0; j < N_FEATURES; j++) if (f[j]) s += W[k][j] * f[j];
+      z.push(s);
+    }
+    return z;
+  }
+
+  function argmax(z) {
+    var best = 0;
+    for (var k = 1; k < N_ACTIONS; k++) if (z[k] > z[best]) best = k;
+    return best;
+  }
+
+  // نسبة "الثقة" = احتمال الاختيار المختار لو وزّعنا القيم بـ softmax
+  // بنضرب القيم في 2.5 عشان الفروق الصغيرة تبان (حساسية العرض بس، مش التعلّم)
+  function confidence(z, k) {
+    var m = Math.max.apply(null, z), sum = 0, i;
+    for (i = 0; i < N_ACTIONS; i++) sum += Math.exp((z[i] - m) * 2.5);
+    return Math.exp((z[k] - m) * 2.5) / sum;
+  }
+
+  function clampW(w) {
+    if (w > W_CLIP) return W_CLIP;
+    if (w < -W_CLIP) return -W_CLIP;
+    return w;
+  }
+
+  // معدل التعلّم بيقل مع الوقت (تعلّم سريع في الأول، استقرار بعدين)
+  function alphaAt(rounds) {
+    var t = Math.min(1, rounds / ALPHA_DECAY);
+    return ALPHA_START + (ALPHA_END - ALPHA_START) * t;
+  }
+
+  // نسبة الاستكشاف بتقل برضه، بس مفيها تنزل عن حد أدنى
+  function epsAt(rounds) {
+    var t = Math.min(1, rounds / EPS_DECAY);
+    return EPS_START + (EPS_END - EPS_START) * t;
+  }
+
+  /* =========================================================================
+     خطوة التعلّم:
+     Q للاختيار اللي اتنفذ بيقرب من المكافأة (+1 صح / -1 غلط).
+     الخطأ = (المكافأة - القيمة الحالية)، وبنوزّعه على أوزان الاختيار ده.
+     ========================================================================= */
+  function learn(f, k, value, reward) {
+    var alpha = alphaAt(state.rounds);
+    var err = reward - value;
+    for (var j = 0; j < N_FEATURES; j++) {
+      if (!f[j]) continue;
+      state.W[k][j] = clampW(state.W[k][j] + alpha * err * f[j]);
+    }
+  }
+
+  // القاعدة المخفية في وضع التدريب الآلي (النموذج مش شايفها، هو بس بياخد صح/غلط)
+  function hiddenTruth(pair) {
+    return pair.a > pair.b ? pair.a : pair.b;
+  }
+
+  /* ======================= 4) جولة جديدة ======================= */
+
+  function newPair() {
+    var a = Math.floor(Math.random() * N_ACTIONS);
+    var b = Math.floor(Math.random() * (N_ACTIONS - 1));
+    if (b >= a) b++;  // الشكلين لازم يكونوا مختلفين
+    return { a: a, b: b, key: a * N_ACTIONS + b };
+  }
+
+  function nextRound() {
+    var pair = newPair();
+    var f = features(pair);
+    var z = values(state.W, f);
+    var eps = epsAt(state.rounds);
+
+    // استكشاف: أحياناً بنختار عشوائي عشان النموذج يجرب حاجات جديدة
+    var explore = Math.random() < eps;
+    var pick = explore ? Math.floor(Math.random() * N_ACTIONS) : argmax(z);
+
+    cur = {
+      pair: pair,
+      f: f,
+      pick: pick,
+      value: z[pick],
+      conf: confidence(z, pick),
+      isNew: !state.seen[pair.key],
+      explore: explore
+    };
+    renderRound();
+  }
+
+  /* ======================= 5) تقييم الجولة ======================= */
+
+  function judge(ok, byAuto) {
+    if (!cur) return;
+    var reward = ok ? 1 : -1;
+
+    learn(cur.f, cur.pick, cur.value, reward);
+
+    // تحديث الأرقام
+    state.rounds++;
+    if (ok) state.wins++;
+    state.recent.push(ok ? 1 : 0);
+    if (state.recent.length > RECENT_WINDOW) state.recent.shift();
+    state.seen[cur.pair.key] = 1;
+
+    // نقطة الرسم: نسبة النجاح في آخر 20 جولة
+    state.history.push({ r: state.rounds, s: recentRate() });
+    if (state.history.length > HISTORY_MAX) state.history.shift();
+
+    // السجل
+    state.log.unshift({ r: state.rounds, pick: cur.pick, ok: ok, auto: !!byAuto });
+    if (state.log.length > LOG_MAX) state.log.pop();
+
+    save();
+    renderStats();
+    renderChart();
+    renderWeights();
+    renderLog();
+    renderCompare();
+  }
+
+  function recentRate() {
+    if (!state.recent.length) return 0;
+    var s = 0;
+    for (var i = 0; i < state.recent.length; i++) s += state.recent[i];
+    return Math.round(100 * s / state.recent.length);
+  }
+
+  /* ======================= 6) الرسم على الشاشة ======================= */
+
+  var el = {};
+  function $(id) { return document.getElementById(id); }
+
+  function shapeHtml(index, extraClass) {
+    var s = SHAPES[index];
+    return '<i class="shape ' + s.cls + (extraClass ? ' ' + extraClass : '') + '">' + s.g + '</i>';
+  }
+
+  function renderRound() {
+    el.pair.innerHTML = shapeHtml(cur.pair.a) + shapeHtml(cur.pair.b);
+    el.pick.innerHTML = shapeHtml(cur.pick);
+    el.conf.textContent = Math.round(cur.conf * 100) + '%';
+    el.newTag.hidden = !cur.isNew;
+  }
+
+  function renderStats() {
+    el.stRounds.textContent = state.rounds;
+    el.stRecent.textContent = state.rounds ? recentRate() + '%' : '—';
+    el.stAll.textContent = state.rounds ? Math.round(100 * state.wins / state.rounds) + '%' : '—';
+    el.stLr.textContent = alphaAt(state.rounds).toFixed(2);
+  }
+
+  function renderChart() {
+    var pts = state.history;
+    if (pts.length < 2) {
+      el.chart.innerHTML = '';
+      el.chart.style.display = 'none';
+      el.chartEmpty.hidden = false;
+      return;
+    }
+    el.chartEmpty.hidden = true;
+    el.chart.style.display = 'block';
+
+    // بناخد عدد نقط مناسب للعرض (بنسيب آخر نقطة دايماً)
+    var step = Math.max(1, Math.ceil(pts.length / 160));
+    var picked = [];
+    for (var i = 0; i < pts.length; i += step) picked.push(pts[i]);
+    if (picked[picked.length - 1] !== pts[pts.length - 1]) picked.push(pts[pts.length - 1]);
+
+    var W = 320, H = 96, out = [];
+    for (var p = 0; p < picked.length; p++) {
+      var x = (p / (picked.length - 1)) * W;
+      var y = H - (Math.max(0, Math.min(100, picked[p].s)) / 100) * H;
+      out.push(x.toFixed(1) + ',' + y.toFixed(1));
+    }
+
+    var last = picked[picked.length - 1];
+    var lastY = H - (Math.max(0, Math.min(100, last.s)) / 100) * H;
+
+    el.chart.innerHTML =
+      '<line x1="0" y1="48" x2="320" y2="48" stroke="#2a3646" stroke-width="1" stroke-dasharray="4 5" vector-effect="non-scaling-stroke"/>' +
+      '<polyline points="' + out.join(' ') + '" fill="none" stroke="#ffb020" stroke-width="2.5" ' +
+      'stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>' +
+      '<circle cx="320" cy="' + lastY.toFixed(1) + '" r="3.2" fill="#ffb020"/>';
+  }
+
+  var wCells = [];
+  function buildWeights() {
+    var html = '';
+    html += '<div class="h"></div>';
+    html += '<div class="h">ثابت</div>';
+    html += '<div class="h grp">الموضع الأول</div>';
+    html += '<div class="h grp">الموضع التاني</div>';
+    for (var a = 0; a < N_ACTIONS; a++) {
+      html += '<div class="wrow-label">' + shapeHtml(a) + '</div>';
+      for (var f = 0; f < N_FEATURES; f++) {
+        html += '<div class="cell" data-a="' + a + '" data-f="' + f + '"></div>';
+      }
+    }
+    el.wgrid.innerHTML = html;
+    wCells = el.wgrid.querySelectorAll('.cell');
+  }
+
+  function renderWeights() {
+    for (var i = 0; i < wCells.length; i++) {
+      var cell = wCells[i];
+      var a = +cell.getAttribute('data-a');
+      var f = +cell.getAttribute('data-f');
+      var v = state.W[a][f];
+      var strength = Math.min(1, Math.abs(v) / 3);
+      if (strength < 0.04) {
+        cell.style.background = '#131b26';
+      } else if (v > 0) {
+        cell.style.background = 'rgba(52,211,153,' + (0.12 + 0.78 * strength).toFixed(2) + ')';
+      } else {
+        cell.style.background = 'rgba(248,113,113,' + (0.12 + 0.78 * strength).toFixed(2) + ')';
+      }
+      cell.title = SHAPES[a].name + ' / خاصية ' + f + ' = ' + v.toFixed(2);
+    }
+  }
+
+  function renderLog() {
+    if (!state.log.length) {
+      el.log.innerHTML = '<li><span class="n">—</span> لسه مفيش حاجة</li>';
+      return;
+    }
+    var html = '';
+    for (var i = 0; i < state.log.length; i++) {
+      var it = state.log[i];
+      html += '<li><span class="n">#' + it.r + '</span>' + shapeHtml(it.pick) +
+        '<span class="' + (it.ok ? 'ok' : 'no') + '">' + (it.ok ? 'صح' : 'غلط') + '</span>' +
+        (it.auto ? '<span style="color:#6f8095;font-size:11px">· آلي</span>' : '') + '</li>';
+    }
+    el.log.innerHTML = html;
+  }
+
+  function renderCompare() {
+    if (!state.previous) { el.compare.className = 'compare'; return; }
+    var p = state.previous;
+    var html = 'النسخة اللي قبل إعادة الضبط: <b>' + p.rounds + '</b> جولة · نجاح كلي <b>' + p.all + '%</b>' +
+      ' · آخر ' + RECENT_WINDOW + ' كانت <b>' + p.recent + '%</b>';
+    if (state.rounds > 0) {
+      html += '<br>دلوقتي بعد الضبط: <b>' + state.rounds + '</b> جولة · نجاح كلي <b>' +
+        Math.round(100 * state.wins / state.rounds) + '%</b> · آخر ' + RECENT_WINDOW + ' <b>' + recentRate() + '%</b>';
+    }
+    el.compare.innerHTML = html;
+    el.compare.className = 'compare on';
+  }
+
+  function setHint(text) { el.hint.textContent = text; }
+
+  /* ======================= 7) الحفظ والتحميل ======================= */
+
+  function save() {
+    var data = {
+      v: 1,
+      W: state.W.map(function (row) {
+        return row.map(function (x) { return Math.round(x * 1000) / 1000; });
+      }),
+      rounds: state.rounds,
+      wins: state.wins,
+      recent: state.recent,
+      history: state.history,
+      log: state.log,
+      seen: Object.keys(state.seen),
+      previous: state.previous,
+      mode: state.mode
+    };
+    try {
+      localStorage.setItem(STORE_KEY, JSON.stringify(data));
+      if (el.savedAt) {
+        var d = new Date();
+        el.savedAt.textContent = 'الذاكرة اتحفظت على الجهاز · ' +
+          String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') + ':' +
+          String(d.getSeconds()).padStart(2, '0');
+      }
+    } catch (e) {
+      // لو المتصفح مانع التخزين (وضع خاص مثلاً) بنكمل من غير حفظ
+      if (el.savedAt) el.savedAt.textContent = 'المتصفح مانع الحفظ على الجهاز في الوضع ده';
+    }
+  }
+
+  function load() {
+    var raw;
+    try { raw = localStorage.getItem(STORE_KEY); } catch (e) { return; }
+    if (!raw) return;
+    try {
+      var d = JSON.parse(raw);
+      if (!d || d.v !== 1) return;
+
+      // بنتحقق من شكل الأوزان قبل ما نستخدمها (لو الملف باظ، بنبدأ من الأول)
+      if (Array.isArray(d.W) && d.W.length === N_ACTIONS) {
+        var ok = true;
+        for (var a = 0; a < N_ACTIONS; a++) {
+          if (!Array.isArray(d.W[a]) || d.W[a].length !== N_FEATURES) { ok = false; break; }
+        }
+        if (ok) {
+          state.W = d.W.map(function (row) {
+            return row.map(function (x) { return clampW(Number(x) || 0); });
+          });
+        }
+      }
+
+      state.rounds = Number(d.rounds) || 0;
+      state.wins = Number(d.wins) || 0;
+      state.recent = Array.isArray(d.recent) ? d.recent.slice(-RECENT_WINDOW) : [];
+      state.history = Array.isArray(d.history) ? d.history.slice(-HISTORY_MAX) : [];
+      state.log = Array.isArray(d.log) ? d.log.slice(0, LOG_MAX) : [];
+      state.previous = d.previous || null;
+      state.mode = d.mode === 'auto' ? 'auto' : 'manual';
+
+      state.seen = {};
+      if (Array.isArray(d.seen)) for (var i = 0; i < d.seen.length; i++) state.seen[d.seen[i]] = 1;
+    } catch (e) {
+      // ملف تالف: بنمسحه ونبدأ نضيف
+      try { localStorage.removeItem(STORE_KEY); } catch (e2) {}
+    }
+  }
+
+  /* ======================= 8) الأزرار والتفاعل ======================= */
+
+  function setMode(mode) {
+    state.mode = mode;
+    var btns = document.querySelectorAll('.modes button');
+    for (var i = 0; i < btns.length; i++) {
+      btns[i].className = btns[i].getAttribute('data-mode') === mode ? 'on' : '';
+    }
+    var manual = mode === 'manual';
+    el.verdict.hidden = !manual;
+    el.btnAuto.textContent = autoTimer ? 'وقّف التدريب' : (manual ? 'شغّل تدريب آلي · ' + AUTO_BATCH + ' جولة' : 'كمّل ' + AUTO_BATCH + ' جولة آلي');
+    setHint(manual
+      ? 'لو اختياره عجبك دوس «صح»، ولو غلط دوس «غلط». هو بيعدّل أوزانه على طول.'
+      : 'الصفحة بتقيّمه بقاعدة مخفية (الشكل اللي ترتيبه أعلى هو الصح). عقل مش شايف القاعدة، بياخد صح/غلط وخلاص.');
+    save();
+  }
+
+  function rate(ok) {
+    if (state.mode !== 'manual') return;
+    if (!cur) return;
+    judge(ok, false);
+    nextRound();
+  }
+
+  function startAuto(count) {
+    if (autoTimer) return;
+    setMode('auto');
+    autoLeft = count;
+    el.btnAuto.textContent = 'وقّف التدريب';
+    el.btnAuto.classList.add('stop');
+    tickAuto();
+  }
+
+  function tickAuto() {
+    // بننفّذ شوية جولات في كل نبضة عشان الشاشة تفضل سريعة
+    var perTick = 4;
+    for (var i = 0; i < perTick && autoLeft > 0; i++) {
+      nextRound();
+      var ok = cur.pick === hiddenTruth(cur.pair);
+      judge(ok, true);
+      autoLeft--;
+    }
+    if (autoLeft > 0) {
+      autoTimer = setTimeout(tickAuto, AUTO_TICK_MS);
+    } else {
+      stopAuto(true);
+    }
+  }
+
+  function stopAuto(finished) {
+    if (autoTimer) { clearTimeout(autoTimer); autoTimer = null; }
+    autoLeft = 0;
+    el.btnAuto.classList.remove('stop');
+    el.btnAuto.textContent = state.mode === 'manual' ? 'شغّل تدريب آلي · ' + AUTO_BATCH + ' جولة' : 'كمّل ' + AUTO_BATCH + ' جولة آلي';
+    if (finished) setHint('خلصت الجولات. شوف الرسم تحت، وبعدها جرّب «إعادة ضبط الذاكرة» وقارن.');
+    nextRound();
+  }
+
+  var resetArmed = false, resetTimer = null;
+  function onReset() {
+    if (!resetArmed) {
+      // تأكيد بضغطة تانية بدل نافذة confirm
+      resetArmed = true;
+      el.btnReset.textContent = 'متأكد؟ اضغط تاني';
+      el.btnReset.classList.add('danger');
+      clearTimeout(resetTimer);
+      resetTimer = setTimeout(function () {
+        resetArmed = false;
+        el.btnReset.textContent = 'إعادة ضبط الذاكرة';
+        el.btnReset.classList.remove('danger');
+      }, 4000);
+      return;
+    }
+
+    // بنحفظ ملخص الجلسة عشان نقدر نقارن قبل/بعد
+    if (state.rounds > 0) {
+      state.previous = {
+        rounds: state.rounds,
+        all: Math.round(100 * state.wins / state.rounds),
+        recent: recentRate()
+      };
+    }
+    stopAuto(false);
+    state.W = zeroWeights();
+    state.rounds = 0;
+    state.wins = 0;
+    state.recent = [];
+    state.history = [];
+    state.log = [];
+    state.seen = {};
+
+    resetArmed = false;
+    el.btnReset.textContent = 'إعادة ضبط الذاكرة';
+    el.btnReset.classList.remove('danger');
+
+    save();
+    renderStats(); renderChart(); renderWeights(); renderLog(); renderCompare();
+    nextRound();
+    setHint('الذاكرة اتصفّرت. عقل رجع لصفر معرفة، يعني اختياراته بقت عشوائية تاني. علّم تاني وقارن.');
+  }
+
+  function bind() {
+    el = {
+      pair: $('pair'), pick: $('pick'), conf: $('conf'), newTag: $('newTag'),
+      verdict: $('verdict'), btnOk: $('btnOk'), btnNo: $('btnNo'), hint: $('hint'),
+      stRounds: $('stRounds'), stRecent: $('stRecent'), stAll: $('stAll'), stLr: $('stLr'),
+      chart: $('chart'), chartEmpty: $('chartEmpty'), wgrid: $('wgrid'),
+      log: $('log'), compare: $('compare'), btnAuto: $('btnAuto'),
+      btnReset: $('btnReset'), btnSaveNow: $('btnSaveNow'), savedAt: $('savedAt')
+    };
+
+    el.btnOk.addEventListener('click', function () { rate(true); });
+    el.btnNo.addEventListener('click', function () { rate(false); });
+    el.btnReset.addEventListener('click', onReset);
+    el.btnSaveNow.addEventListener('click', function () {
+      save();
+      var old = el.btnSaveNow.textContent;
+      el.btnSaveNow.textContent = 'اتحفظ ✓';
+      setTimeout(function () { el.btnSaveNow.textContent = old; }, 1400);
+    });
+    el.btnAuto.addEventListener('click', function () {
+      if (autoTimer) { stopAuto(false); } else { startAuto(AUTO_BATCH); }
+    });
+
+    var modes = document.querySelectorAll('.modes button');
+    for (var i = 0; i < modes.length; i++) {
+      modes[i].addEventListener('click', function (e) {
+        var m = e.currentTarget.getAttribute('data-mode');
+        if (autoTimer) stopAuto(false);
+        setMode(m);
+        nextRound();
+      });
+    }
+
+    // لوحة المفاتيح: 1 = صح، 2 = غلط (مريحة على الكمبيوتر)
+    document.addEventListener('keydown', function (e) {
+      if (e.key === '1') rate(true);
+      if (e.key === '2') rate(false);
+    });
+  }
+
+  /* ======================= 9) التشغيل ======================= */
+
+  function init() {
+    bind();
+    buildWeights();
+    load();
+    setMode(state.mode);
+
+    // للتجربة السريعة من اللينك: ?auto=300 بيشغّل جولات آلي على طول
+    var loadedRounds = state.rounds;
+    var qp = new URLSearchParams(location.search);
+    if (qp.has('auto')) {
+      var n = parseInt(qp.get('auto'), 10);
+      if (!isFinite(n) || n <= 0) n = AUTO_BATCH;
+      n = Math.min(n, 5000);
+      for (var i = 0; i < n; i++) {
+        nextRound();
+        judge(cur.pick === hiddenTruth(cur.pair), true);
+      }
+      setMode('auto');
+    }
+
+    renderStats(); renderChart(); renderWeights(); renderLog(); renderCompare();
+    nextRound();
+    if (loadedRounds > 0) {
+      setHint('الذاكرة اتحمّلت: عقل فاكر ' + loadedRounds + ' جولة من قبل. كمّل تقييم أو شوف الرسم.');
+    }
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
+})();
+
+</script>
+</body>
+</html>
